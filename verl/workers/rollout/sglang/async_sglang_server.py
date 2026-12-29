@@ -829,7 +829,16 @@ class SGLangHttpServer:
                 "enable_rollout_routing_replay requires an MoE model config with "
                 "`num_hidden_layers` and `num_experts_per_tok`"
             )
-        return routed_experts.reshape(-1, text_config.num_hidden_layers, text_config.num_experts_per_tok)
+        layers = text_config.num_hidden_layers
+        if getattr(text_config, "model_type", "") == "glm_loop_text" and not getattr(text_config, "loop_physical_num_hidden_layers", None):
+            layers += (text_config.loop_cycles - 1) * text_config.loop_layers
+        result = routed_experts.reshape(-1, layers, text_config.num_experts_per_tok)
+        if os.getenv("GLM54_R3_AUDIT") == "1":
+            import numpy as np
+            rows = result[:, text_config.first_k_dense_replace:, :]
+            bad = (rows.min(-1)<0) | (rows.max(-1)>=text_config.n_routed_experts) | (np.diff(np.sort(rows, axis=-1),axis=-1)==0).any(-1)
+            print(f"R3_CAPTURE shape={result.shape} invalid={bad.sum()} total={bad.size}", flush=True)
+        return result
 
     async def generate(
         self,

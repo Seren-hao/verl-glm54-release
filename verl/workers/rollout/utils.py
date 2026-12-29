@@ -113,6 +113,11 @@ def dedup_image_tokens(prompt_ids: list[int], processor, *, preserve_image_bound
     ```
     """
     match processor.__class__.__name__:
+        case "Glm5NextProcessor":
+            # The raw-image SGLang path expands one placeholder per image.
+            token = processor.image_token_id
+            return [x for i, x in enumerate(prompt_ids)
+                    if x != token or i == 0 or prompt_ids[i - 1] != token]
         case _ if uses_vision_token_expansion(processor):
             return collapse_vision_tokens(prompt_ids, processor)
         case "Gemma4Processor":

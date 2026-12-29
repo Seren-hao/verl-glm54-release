@@ -279,6 +279,10 @@ def hf_processor(name_or_path, **kwargs):
         processor.config = config
         model_class = None
         match processor.__class__.__name__:
+            case "Glm5NextProcessor" if config.model_type == "glm_loop":
+                from transformers.models.glm_loop.modeling_glm_loop import GlmLoopModel
+
+                model_class = GlmLoopModel
             case "Qwen2VLProcessor":
                 from transformers.models.qwen2_vl import Qwen2VLModel
 
